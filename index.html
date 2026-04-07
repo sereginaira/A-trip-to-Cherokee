@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Лексический квест: сопоставление, крестики-нолики, вставь слово, мемори 32</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none; /* better for games, but text select allowed in fill */
+        }
+
+        body {
+            background: linear-gradient(145deg, #1a2a3a 0%, #0f1a24 100%);
+            font-family: 'Segoe UI', 'Poppins', 'Roboto', sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* главный контейнер */
+        .quest-container {
+            max-width: 1400px;
+            width: 100%;
+            background: rgba(255,248,225,0.95);
+            border-radius: 2.5rem;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.4), inset 0 1px 2px rgba(255,255,255,0.5);
+            overflow: hidden;
+            backdrop-filter: blur(1px);
+            transition: all 0.2s;
+        }
+
+        /* вкладки (табы) */
+        .tabs {
+            display: flex;
+            background: #2c3e2f;
+            gap: 0.5rem;
+            padding: 1rem 1.5rem 0 1.5rem;
+            flex-wrap: wrap;
+            border-bottom: 3px solid #f4b942;
+        }
+
+        .tab-btn {
+            background: #3e5a3f;
+            border: none;
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 0.8rem 1.8rem;
+            border-radius: 1.5rem 1.5rem 0 0;
+            color: #f9e7c2;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: inherit;
+            letter-spacing: 0.5px;
+            box-shadow: inset 0 -2px 0 #1e2a1c;
+        }
+
+        .tab-btn.active {
+            background: #f4b942;
+            color: #1e3a2f;
+            box-shadow: inset 0 -2px 0 #c97e2a;
+            transform: translateY(-2px);
+        }
+
+        .tab-btn:hover:not(.active) {
+            background: #5a7a5a;
+            color: white;
+        }
+
+        /* панели контента */
+        .tab-pane {
+            display: none;
+            padding: 2rem 1.8rem;
+            background: #fffef7;
+            animation: fade 0.25s ease;
+        }
+
+        .tab-pane.active-pane {
+            display: block;
+        }
+
+        @keyframes fade {
+            from { opacity: 0; transform: translateY(8px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+
+        h2 {
+            font-size: 1.9rem;
+            color: #2c5a2e;
+            border-left: 12px solid #f4b942;
+            padding-left: 20px;
+            margin-top: 0;
+            margin-bottom: 1.5rem;
+            font-weight: 700;
+        }
+
+        /* ----- сопоставление (matching) ----- */
+        .matching-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2rem;
+            justify-content: center;
+        }
+
+        .match-col {
+            flex: 1;
+            min-width: 220px;
+            background: #fef3e0;
+            border-radius: 2rem;
+            padding: 1rem;
+            box-shadow: 0 8px 18px rgba(0,0,0,0.1);
+        }
+
+        .match-col h3 {
+            text-align: center;
+            background: #d9c48b;
+            display: inline-block;
+            width: 100%;
+            padding: 8px;
+            border-radius: 2rem;
+            font-size: 1.3rem;
+        }
+
+        .match-items {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .match-card {
+            background: white;
+            border-radius: 60px;
+            padding: 12px 16px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid #e2c294;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .match-card.selected {
+            background: #f4b942;
+            border-color: #a5661a;
+            color: #2c2b1f;
+            transform: scale(0.98);
+            box-shadow: 0 0 0 2px #ffdd99;
+        }
+
+        .match-card.matched {
+            background: #9bbf8f;
+            border-color: #2f6b2f;
+            color: #1e3a1e;
+            text-decoration: line-through;
+            cursor: default;
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        .match-status {
+            font-size: 1rem;
+            text-align: center;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+
+        .reset-btn {
+            background: #3e5a3f;
+            border: none;
+            color: white;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: bold;
+            margin-top: 20px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        /* tic tac toe */
+        .ttt-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .ttt-board {
+            display: grid;
+            grid-template-columns: repeat(3, 90px);
+            grid-template-rows: repeat(3, 90px);
+            gap: 12px;
+            background: #e2cf9e;
+            padding: 15px;
+            border-radius: 36px;
+            margin: 20px 0;
+        }
+
+        .ttt-cell {
+            background: #fff2df;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #b68b40;
+            transition: 0.05s linear;
+            color: #2c5a2e;
+        }
+
+        .ttt-cell.taken {
+            cursor: default;
+            background: #ecd9b4;
+        }
+
+        .question-area {
+            background: #e9e0ce;
+            border-radius: 40px;
+            padding: 20px;
+            width: 100%;
+            max-width: 550px;
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .quiz-text {
+            font-size: 1.3rem;
+            font-weight: bold;
+        }
+
+        .quiz-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            margin: 15px 0;
+        }
+
+        .quiz-opt {
+            background: #f4b942;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 50px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+
+        .ttt-message {
+            font-size: 1.2rem;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        /* вставь пропущенное слово */
+        .fill-quiz {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 25px;
+        }
+
+        .fill-card {
+            background: #faf3e2;
+            border-radius: 2rem;
+            padding: 20px;
+            width: 100%;
+            max-width: 700px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+        }
+
+        .sentence {
+            font-size: 1.4rem;
+            line-height: 1.4;
+            margin-bottom: 20px;
+        }
+
+        .blank {
+            display: inline-block;
+            background: #f4b942;
+            padding: 0 8px;
+            border-radius: 20px;
+            font-weight: bold;
+            min-width: 100px;
+            text-align: center;
+            color: #1f3b1a;
+        }
+
+        .fill-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .fill-opt {
+            background: #d9c48b;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+
+        .fill-feedback {
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        .fill-next {
+            background: #2c5a2e;
+            color: white;
+            padding: 8px 24px;
+            border: none;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* мемори 32 */
+        .memory-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 20px;
+        }
+
+        .memory-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .memory-card {
+            aspect-ratio: 1 / 1;
+            background: #f4b942;
+            background-image: radial-gradient(circle at 35% 30%, #ffdd99, #e09d32);
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.9rem;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 6px 0 #8b5a2b;
+            color: #2c2b1f;
+            transform: scale(1);
+            padding: 4px;
+            word-break: break-word;
+        }
+
+        .memory-card.flipped, .memory-card.matched-mem {
+            background: #cbe5b4;
+            background: linear-gradient(145deg, #e2f0cf, #b5d399);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+            transform: scale(0.98);
+            color: #1d471d;
+        }
+
+        .memory-card.matched-mem {
+            visibility: hidden;
+            pointer-events: none;
+            opacity: 0;
+            transition: 0.2s;
+        }
+
+        @media (max-width: 850px) {
+            .memory-grid {
+                grid-template-columns: repeat(6, 1fr);
+            }
+            .ttt-board {
+                grid-template-columns: repeat(3, 70px);
+                grid-template-rows: repeat(3, 70px);
+            }
+        }
+        @media (max-width: 600px) {
+            .memory-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.8rem;
+            padding: 10px;
+            background: #e2cf9e;
+        }
+    </style>
+</head>
+<body>
+<div class="quest-container">
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="match">📚 СОПОСТАВЛЕНИЕ</button>
+        <button class="tab-btn" data-tab="tictac">❌⭕ TIC TAC TOE (лексика)</button>
+        <button class="tab-btn" data-tab="fill">📝 ВСТАВЬ ПРОПУЩЕННОЕ СЛОВО</button>
+        <button class="tab-btn" data-tab="memory">🧠 МЕМОРИ 32 карты</button>
+    </div>
+
+    <!-- Панель СОПОСТАВЛЕНИЕ -->
+    <div id="matchPane" class="tab-pane active-pane">
+        <h2>🔗 Сопоставь слово с переводом / значением</h2>
+        <div class="matching-grid">
+            <div class="match-col">
+                <h3>📖 Слова / фразы</h3>
+                <div id="matchWordsList" class="match-items"></div>
+            </div>
+            <div class="match-col">
+                <h3>🎯 Определения / перевод</h3>
+                <div id="matchDefsList" class="match-items"></div>
+            </div>
+        </div>
+        <div class="match-status" id="matchStatus"></div>
+        <button class="reset-btn" id="resetMatchBtn">🔄 Сбросить сопоставление</button>
+    </div>
+
+    <!-- TIC TAC TOE -->
+    <div id="tictacPane" class="tab-pane">
+        <h2>🎮 Tic-Tac-Toe: ответь на вопрос, чтобы поставить знак</h2>
+        <div class="ttt-container">
+            <div class="ttt-board" id="tttBoard">
+                <!-- 9 ячеек JS -->
+            </div>
+            <div class="question-area" id="quizArea">
+                <div class="quiz-text" id="quizQuestion">Загрузка вопроса...</div>
+                <div class="quiz-options" id="quizOptions"></div>
+                <div class="ttt-message" id="tttMsg"></div>
+            </div>
+            <button class="reset-btn" id="resetTttBtn">🔄 Новая игра + сброс ходов</button>
+        </div>
+    </div>
+
+    <!-- ВСТАВЬ ПРОПУЩЕННОЕ СЛОВО -->
+    <div id="fillPane" class="tab-pane">
+        <h2>✍️ Вставь пропущенное слово (лексические единицы)</h2>
+        <div class="fill-quiz">
+            <div class="fill-card" id="fillCard">
+                <div class="sentence" id="fillSentence"></div>
+                <div class="fill-options" id="fillOptions"></div>
+                <div class="fill-feedback" id="fillFeedback"></div>
+            </div>
+            <button class="fill-next" id="nextFillBtn">➡️ Следующий вопрос</button>
+        </div>
+    </div>
+
+    <!-- МЕМОРИ 32 карты -->
+    <div id="memoryPane" class="tab-pane">
+        <h2>🧩 Мемори 32 карты (слово ↔ перевод)</h2>
+        <div class="memory-stats">
+            <span>✅ Совпадений: <strong id="matchedCount">0</strong> / 16</span>
+            <button class="reset-btn" id="resetMemoryBtn">🔄 Перетасовать карты</button>
+        </div>
+        <div id="memoryGrid" class="memory-grid"></div>
+        <p style="font-size:0.9rem">*Найди пары: английское слово и его русский перевод</p>
+    </div>
+    <footer>🎓 Квест-тренажёр: все слова из заданий 32–38 и дополнительного блока</footer>
+</div>
+
+<script>
+    // ---------------------- ОБЩИЙ БАНК ВОПРОСОВ (для TicTac и Fill) ----------------------
+    const questionBank = [
+        { text: "The suitcase was too ___ for me to carry alone.", options: ["large", "hard", "strong", "heavy"], correct: "heavy" },
+        { text: "He narrowly ___ being hit by the car.", options: ["missed", "avoided", "spared", "left"], correct: "avoided" },
+        { text: "Please ___ your time; there's no rush.", options: ["take", "keep", "hold", "make"], correct: "take" },
+        { text: "___ he was tired, he continued working.", options: ["Though", "Instead", "Besides", "Despite"], correct: "Though" },
+        { text: "She ___ at her watch to see the time.", options: ["glanced", "looked", "saw", "watched"], correct: "glanced" },
+        { text: "The store is ___ to the bank.", options: ["nearby", "near", "next", "close"], correct: "near" },
+        { text: "He suddenly ___ that he had forgotten his keys.", options: ["realized", "found", "discovered", "learnt"], correct: "realized" },
+        { text: "He ___ the book from the shelf.", options: ["took", "kept", "held", "used"], correct: "took" },
+        { text: "They ___ at the beautiful sunset for a long time.", options: ["looked", "watched", "stared", "gazed"], correct: "gazed" },
+        { text: "Could you ___ me a favor?", options: ["do", "give", "make", "take"], correct: "do" },
+        { text: "Don't ___ about the small stuff.", options: ["worry", "bother", "mess", "trouble"], correct: "worry" },
+        { text: "She is interested ___ learning languages.", options: ["in", "at", "on", "of"], correct: "in" },
+        { text: "Please ___ me your name.", options: ["tell", "say", "speak", "talk"], correct: "tell" },
+        { text: "He is ___ attention to the teacher.", options: ["bringing", "paying", "drawing", "turningly"], correct: "paying" }
+    ];
+
+    // ---------------------- 1. СОПОСТАВЛЕНИЕ (10 пар слов/определений) ----------------------
+    const matchPairsRaw = [
+        { word: "large", def: "большой" },
+        { word: "heavy", def: "тяжёлый" },
+        { word: "missed", def: "пропустил" },
+        { word: "avoided", def: "избежал" },
+        { word: "take", def: "брать / взять" },
+        { word: "keep", def: "держать / хранить" },
+        { word: "though", def: "хотя" },
+        { word: "despite", def: "несмотря на" },
+        { word: "glanced", def: "взглянул мельком" },
+        { word: "nearby", def: "поблизости" }
+    ];
+
+    let matchWords = [];
+    let matchDefs = [];
+    let selectedType = null; // 'word' or 'def'
+    let selectedId = null;
+    let matchStatusDiv;
+
+    function buildMatchingGame() {
+        matchWords = matchPairsRaw.map((p, idx) => ({ id: idx, text: p.word, matched: false, pairId: idx }));
+        matchDefs = matchPairsRaw.map((p, idx) => ({ id: idx, text: p.def, matched: false, pairId: idx }));
+        renderMatching();
+    }
+
+    function renderMatching() {
+        const wordsContainer = document.getElementById("matchWordsList");
+        const defsContainer = document.getElementById("matchDefsList");
+        wordsContainer.innerHTML = matchWords.map(w => `<div class="match-card ${w.matched ? 'matched' : ''} ${selectedType === 'word' && selectedId === w.id ? 'selected' : ''}" data-type="word" data-id="${w.id}">${w.text}</div>`).join('');
+        defsContainer.innerHTML = matchDefs.map(d => `<div class="match-card ${d.matched ? 'matched' : ''} ${selectedType === 'def' && selectedId === d.id ? 'selected' : ''}" data-type="def" data-id="${d.id}">${d.text}</div>`).join('');
+        const matchedTotal = matchWords.filter(w => w.matched).length;
+        matchStatusDiv.innerText = `Сопоставлено пар: ${matchedTotal} / ${matchPairsRaw.length}`;
+        if(matchedTotal === matchPairsRaw.length) matchStatusDiv.innerText += " 🎉 Отлично! Все пары найдены!";
+    }
+
+    function handleMatchClick(type, id) {
+        if(type === 'word') {
+            if(matchWords.find(w => w.id === id).matched) return;
+            if(selectedType === null) {
+                selectedType = 'word';
+                selectedId = id;
+            } else if(selectedType === 'word') {
+                selectedType = 'word';
+                selectedId = id;
+            } else if(selectedType === 'def') {
+                const wordItem = matchWords.find(w => w.id === id);
+                const defItem = matchDefs.find(d => d.id === selectedId);
+                if(!wordItem.matched && !defItem.matched && wordItem.pairId === defItem.pairId) {
+                    wordItem.matched = true;
+                    defItem.matched = true;
+                }
+                selectedType = null;
+                selectedId = null;
+            }
+        } else { // def
+            if(matchDefs.find(d => d.id === id).matched) return;
+            if(selectedType === null) {
+                selectedType = 'def';
+                selectedId = id;
+            } else if(selectedType === 'def') {
+                selectedType = 'def';
+                selectedId = id;
+            } else if(selectedType === 'word') {
+                const wordItem = matchWords.find(w => w.id === selectedId);
+                const defItem = matchDefs.find(d => d.id === id);
+                if(!wordItem.matched && !defItem.matched && wordItem.pairId === defItem.pairId) {
+                    wordItem.matched = true;
+                    defItem.matched = true;
+                }
+                selectedType = null;
+                selectedId = null;
+            }
+        }
+        renderMatching();
+    }
+
+    // ---------------------- 2. TIC TAC TOE + вопросы ----------------------
+    let tttBoard = Array(9).fill(null);
+    let currentPlayer = 'X'; // X всегда игрок
+    let gameActive = true;
+    let currentTttQuestion = null;
+    let pendingMoveIndex = null;
+
+    function getRandomQuestion() {
+        return JSON.parse(JSON.stringify(questionBank[Math.floor(Math.random() * questionBank.length)]));
+    }
+
+    function renderTttBoard() {
+        const boardDiv = document.getElementById("tttBoard");
+        boardDiv.innerHTML = "";
+        for(let i=0; i<9; i++) {
+            const cell = document.createElement("div");
+            cell.classList.add("ttt-cell");
+            if(tttBoard[i]) cell.classList.add("taken");
+            cell.innerText = tttBoard[i] || "";
+            cell.addEventListener("click", () => onTttCellClick(i));
+            boardDiv.appendChild(cell);
+        }
+    }
+
+    function onTttCellClick(idx) {
+        if(!gameActive || tttBoard[idx] !== null || currentPlayer !== 'X') return;
+        pendingMoveIndex = idx;
+        const q = getRandomQuestion();
+        currentTttQuestion = q;
+        document.getElementById("quizQuestion").innerHTML = q.text;
+        const optsDiv = document.getElementById("quizOptions");
+        optsDiv.innerHTML = "";
+        q.options.forEach(opt => {
+            const btn = document.createElement("button");
+            btn.innerText = opt;
+            btn.classList.add("quiz-opt");
+            btn.onclick = () => checkTttAnswer(opt, q.correct);
+            optsDiv.appendChild(btn);
+        });
+        document.getElementById("tttMsg").innerHTML = "📢 Ответь на вопрос, чтобы поставить X!";
+    }
+
+    function checkTttAnswer(selected, correct) {
+        if(pendingMoveIndex === null) return;
+        if(selected === correct) {
+            tttBoard[pendingMoveIndex] = 'X';
+            renderTttBoard();
+            const winner = checkWinner();
+            if(winner) {
+                document.getElementById("tttMsg").innerHTML = winner === 'X' ? "🎉 Ты победил! Нажми сброс для новой игры." : "Компьютер (O) выиграл!";
+                gameActive = false;
+            } else if(tttBoard.every(cell => cell !== null)) {
+                document.getElementById("tttMsg").innerHTML = "Ничья! Нажми сброс.";
+                gameActive = false;
+            } else {
+                currentPlayer = 'O';
+                document.getElementById("tttMsg").innerHTML = "🤖 Ход компьютера (O)...";
+                setTimeout(computerMove, 300);
+            }
+        } else {
+            document.getElementById("tttMsg").innerHTML = `❌ Неверно! Правильно: "${correct}". Попробуй другую клетку.`;
+        }
+        pendingMoveIndex = null;
+        currentTttQuestion = null;
+    }
+
+    function computerMove() {
+        if(!gameActive || currentPlayer !== 'O') return;
+        const empty = tttBoard.reduce((arr, cell, idx) => cell === null ? [...arr, idx] : arr, []);
+        if(empty.length === 0) return;
+        const randomIdx = empty[Math.floor(Math.random() * empty.length)];
+        tttBoard[randomIdx] = 'O';
+        renderTttBoard();
+        const winner = checkWinner();
+        if(winner) {
+            document.getElementById("tttMsg").innerHTML = winner === 'O' ? "💀 Компьютер выиграл! Сбрось игру." : "Ты победил!";
+            gameActive = false;
+        } else if(tttBoard.every(cell => cell !== null)) {
+            document.getElementById("tttMsg").innerHTML = "Ничья!";
+            gameActive = false;
+        } else {
+            currentPlayer = 'X';
+            document.getElementById("tttMsg").innerHTML = "✅ Твой ход, нажми на клетку и ответь на вопрос!";
+        }
+    }
+
+    function checkWinner() {
+        const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+        for(let line of lines) {
+            const [a,b,c] = line;
+            if(tttBoard[a] && tttBoard[a] === tttBoard[b] && tttBoard[a] === tttBoard[c]) return tttBoard[a];
+        }
+        return null;
+    }
+
+    function resetTttGame() {
+        tttBoard = Array(9).fill(null);
+        currentPlayer = 'X';
+        gameActive = true;
+        pendingMoveIndex = null;
+        renderTttBoard();
+        document.getElementById("tttMsg").innerHTML = "🎯 Нажми на любую клетку, ответь на вопрос и поставь X!";
+        document.getElementById("quizQuestion").innerHTML = "Готов? Начинай игру!";
+        document.getElementById("quizOptions").innerHTML = "";
+    }
+
+    // ---------------------- 3. ВСТАВЬ СЛОВО (все 14 вопросов) ----------------------
+    let currentFillIndex = 0;
+    let fillQuestions = [...questionBank];
+
+    function renderFillQuestion() {
+        const q = fillQuestions[currentFillIndex];
+        document.getElementById("fillSentence").innerHTML = q.text.replace(/___/g, '<span class="blank">______</span>');
+        const optsDiv = document.getElementById("fillOptions");
+        optsDiv.innerHTML = "";
+        q.options.forEach(opt => {
+            const btn = document.createElement("button");
+            btn.innerText = opt;
+            btn.classList.add("fill-opt");
+            btn.onclick = () => checkFillAnswer(opt, q.correct);
+            optsDiv.appendChild(btn);
+        });
+        document.getElementById("fillFeedback").innerHTML = "";
+    }
+
+    function checkFillAnswer(selected, correct) {
+        if(selected === correct) {
+            document.getElementById("fillFeedback").innerHTML = "✅ Верно! +1 очко лексики!";
+        } else {
+            document.getElementById("fillFeedback").innerHTML = `❌ Ошибка! Правильный ответ: "${correct}".`;
+        }
+    }
+
+    function nextFillQuestion() {
+        currentFillIndex = (currentFillIndex + 1) % fillQuestions.length;
+        renderFillQuestion();
+    }
+
+    // ---------------------- 4. МЕМОРИ 32 (16 пар) ---------------------------------
+    const memoryPairs = [
+        { eng: "large", rus: "большой" }, { eng: "heavy", rus: "тяжелый" }, { eng: "missed", rus: "пропустил" },
+        { eng: "avoided", rus: "избежал" }, { eng: "take", rus: "брать" }, { eng: "keep", rus: "держать" },
+        { eng: "though", rus: "хотя" }, { eng: "despite", rus: "несмотря на" }, { eng: "glanced", rus: "взглянул" },
+        { eng: "nearby", rus: "поблизости" }, { eng: "realized", rus: "осознал" }, { eng: "found", rus: "нашел" },
+        { eng: "took", rus: "взял" }, { eng: "used", rus: "использовал" }, { eng: "gazed", rus: "пристально смотрел" },
+        { eng: "worry", rus: "беспокоиться" }
+    ]; // ровно 16 пар -> 32 карты
+
+    let memoryCards = [];
+    let flippedIndices = [];
+    let lockBoard = false;
+    let matchedPairs = 0;
+
+    function initMemory() {
+        let deck = [];
+        memoryPairs.forEach((pair, idx) => {
+            deck.push({ id: idx, type: 'eng', text: pair.eng, pairId: idx, matched: false });
+            deck.push({ id: idx, type: 'rus', text: pair.rus, pairId: idx, matched: false });
+        });
+        for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+        memoryCards = deck;
+        flippedIndices = [];
+        lockBoard = false;
+        matchedPairs = 0;
+        document.getElementById("matchedCount").innerText = "0";
+        renderMemory();
+    }
+
+    function renderMemory() {
+        const grid = document.getElementById("memoryGrid");
+        grid.innerHTML = "";
+        memoryCards.forEach((card, idx) => {
+            const cardDiv = document.createElement("div");
+            cardDiv.classList.add("memory-card");
+            if (card.matched) {
+                cardDiv.classList.add("matched-mem");
+                cardDiv.innerText = "";
+            } else if (flippedIndices.includes(idx)) {
+                cardDiv.classList.add("flipped");
+                cardDiv.innerText = card.text;
+            } else {
+                cardDiv.innerText = "?";
+            }
+            cardDiv.addEventListener("click", () => onMemoryClick(idx));
+            grid.appendChild(cardDiv);
+        });
+        document.getElementById("matchedCount").innerText = matchedPairs;
+        if(matchedPairs === 16) setTimeout(()=> alert("🎉 Браво! Вы нашли все 32 карты! Полный мемори!"), 50);
+    }
+
+    function onMemoryClick(idx) {
+        if(lockBoard) return;
+        if(memoryCards[idx].matched) return;
+        if(flippedIndices.includes(idx)) return;
+        if(flippedIndices.length === 2) return;
+        flippedIndices.push(idx);
+        if(flippedIndices.length === 2) {
+            lockBoard = true;
+            const cardA = memoryCards[flippedIndices[0]];
+            const cardB = memoryCards[flippedIndices[1]];
+            if(cardA.pairId === cardB.pairId && cardA.id === cardB.id) { // одинаковая карта? не может, id разные
+                // нормальная проверка
+            }
+            if(cardA.pairId === cardB.pairId) {
+                // match
+                memoryCards[flippedIndices[0]].matched = true;
+                memoryCards[flippedIndices[1]].matched = true;
+                matchedPairs++;
+                flippedIndices = [];
+                lockBoard = false;
+                renderMemory();
+            } else {
+                setTimeout(() => {
+                    flippedIndices = [];
+                    lockBoard = false;
+                    renderMemory();
+                }, 700);
+            }
+        }
+        renderMemory();
+    }
+
+    // ----- DOM и инициализация -----
+    document.addEventListener("DOMContentLoaded", () => {
+        // вкладки
+        const tabs = document.querySelectorAll(".tab-btn");
+        const panes = document.querySelectorAll(".tab-pane");
+        tabs.forEach(btn => {
+            btn.addEventListener("click", () => {
+                const tabId = btn.dataset.tab;
+                tabs.forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                panes.forEach(pane => pane.classList.remove("active-pane"));
+                document.getElementById(`${tabId}Pane`).classList.add("active-pane");
+            });
+        });
+
+        // сопоставление
+        matchStatusDiv = document.getElementById("matchStatus");
+        buildMatchingGame();
+        document.getElementById("matchWordsList").addEventListener("click", (e) => {
+            const card = e.target.closest(".match-card");
+            if(card && !card.classList.contains("matched")) {
+                const type = card.dataset.type;
+                const id = parseInt(card.dataset.id);
+                handleMatchClick(type, id);
+            }
+        });
+        document.getElementById("matchDefsList").addEventListener("click", (e) => {
+            const card = e.target.closest(".match-card");
+            if(card && !card.classList.contains("matched")) {
+                const type = card.dataset.type;
+                const id = parseInt(card.dataset.id);
+                handleMatchClick(type, id);
+            }
+        });
+        document.getElementById("resetMatchBtn").addEventListener("click", () => {
+            selectedType = null; selectedId = null;
+            buildMatchingGame();
+        });
+
+        // tic-tac
+        renderTttBoard();
+        resetTttGame();
+        document.getElementById("resetTttBtn").addEventListener("click", resetTttGame);
+
+        // fill blanks
+        renderFillQuestion();
+        document.getElementById("nextFillBtn").addEventListener("click", nextFillQuestion);
+
+        // memory
+        initMemory();
+        document.getElementById("resetMemoryBtn").addEventListener("click", initMemory);
+    });
+</script>
+</body>
+</html>
